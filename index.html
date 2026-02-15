@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Three.js Cube - Orbit Controls & Textures</title>
+    <style>
+        body {
+            margin: 0;
+            overflow: hidden;
+            background: #050505;
+            font-family: sans-serif;
+        }
+
+        canvas {
+            display: block;
+        }
+    </style>
+</head>
+
+<body>
+
+    <script type="importmap">
+    {
+        "imports": {
+            "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+            "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+        }
+    }
+</script>
+
+    <script type="module">
+        import * as THREE from 'three';
+        import { GUI } from 'three/addons/libs/lil-gui.module.min.js';
+        import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+        // --- Scene Setup ---
+        const scene = new THREE.Scene();
+        const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+        const renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(window.devicePixelRatio);
+        document.body.appendChild(renderer.domElement);
+
+        // --- Orbit Controls ---
+        const controls = new OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true; // Adds smooth "weight" to movement
+        controls.dampingFactor = 0.05;
+
+        // --- Textures & Materials ---
+        const loader = new THREE.TextureLoader();
+        const placeholderUrls = [
+            'textures/right.png', // Right
+            'textures/left.png', // Left
+            'textures/top.png', // Top
+            'textures/bottom.png', // Bottom
+            'textures/front.png', // Front
+            'textures/back.png'  // Back
+        ];
+
+        const materials = placeholderUrls.map(url => new THREE.MeshStandardMaterial({
+            map: loader.load(url)
+        }));
+
+        const geometry = new THREE.BoxGeometry(2, 2, 2);
+        const cube = new THREE.Mesh(geometry, materials);
+        scene.add(cube);
+
+        // --- Lighting ---
+        scene.add(new THREE.AmbientLight(0xffffff, 1));
+        const pointLight = new THREE.PointLight(0xffffff, 100);
+        pointLight.position.set(5, 5, 5);
+        scene.add(pointLight);
+
+        camera.position.set(3, 3, 5);
+        controls.update();
+
+        // --- GUI & Logic ---
+        const params = {
+            autoRotate: true,
+            rotationSpeed: 0.005,
+            selectedFace: 0,
+            resetCamera: () => {
+                camera.position.set(3, 3, 5);
+                controls.target.set(0, 0, 0);
+                controls.update();
+            },
+            uploadToFace: () => {
+                const input = document.createElement('input');
+                input.type = 'file';
+                input.accept = 'image/png, image/jpeg';
+                input.onchange = (e) => {
+                    const file = e.target.files[0];
+                    if (file) {
+                        const reader = new FileReader();
+                        reader.onload = (event) => {
+                            loader.load(event.target.result, (texture) => {
+                                cube.material[params.selectedFace].map = texture;
+                                cube.material[params.selectedFace].needsUpdate = true;
+                            });
+                        };
+                        reader.readAsDataURL(file);
+                    }
+                };
+                input.click();
+            }
+        };
+
+        const gui = new GUI();
+        const motionFolder = gui.addFolder('Motion');
+        motionFolder.add(params, 'autoRotate').name('Auto Spin');
+        motionFolder.add(params, 'rotationSpeed', 0, 0.05).name('Spin Speed');
+
+        const textureFolder = gui.addFolder('Texture Upload');
+        textureFolder.add(params, 'selectedFace', {
+            'Right (0)': 0, 'Left (1)': 1, 'Top (2)': 2,
+            'Bottom (3)': 3, 'Front (4)': 4, 'Back (5)': 5
+        }).name('Face');
+        textureFolder.add(params, 'uploadToFace').name('📁 Select PNG');
+
+        gui.add(params, 'resetCamera').name('Reset Camera View');
+
+        // --- Animation ---
+        function animate() {
+            requestAnimationFrame(animate);
+
+            if (params.autoRotate) {
+                cube.rotation.x += params.rotationSpeed;
+                cube.rotation.y += params.rotationSpeed;
+            }
+
+            controls.update(); // Required for damping
+            renderer.render(scene, camera);
+        }
+
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        animate();
+    </script>
+</body>
+
+</html>
